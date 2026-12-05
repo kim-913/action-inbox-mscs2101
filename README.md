@@ -42,6 +42,51 @@ Initial connect reads the feed; later updates require **Refresh**. The planner p
 
 Canvas disconnect deletes this app's saved feed and imported items only; it does not revoke or change anything in Canvas. Google disconnect leaves Canvas intact; deleting the app account removes both local sources. There are no automatic external calendar writes, delivered notifications, or AI calls for Canvas dates. Full Canvas OAuth still needs institution application credentials. The user reported their real feed import working after the transport identification fix; private items were not inspected by an agent. Imported Canvas entries do not currently have a local completion control or authoritative Canvas submission/completion state; app-owned manual/approved tasks remain separately completable.
 
+## Try it (instructors and reviewers)
+
+There are two ways to see the app. Option 2 needs no account or approval.
+
+### Option 1: hosted app
+
+The team-operated deployment is at **https://mscs2101.kerr-d.com**.
+
+Sign-in is limited to approved Google accounts. The app reads Gmail, which Google treats as a restricted scope, so the OAuth app stays in **Testing** mode until it passes Google verification. Only listed accounts can sign in. To get access:
+
+1. Email the team the Google address you want to use.
+2. We add it to **both** allowlists: the Google Cloud consent screen's Test users and the deployment's `GOOGLE_ALLOWED_EMAILS`. Missing either one blocks sign-in.
+3. Sign in. Google will show "Google hasn't verified this app". Choose **Advanced → Continue**.
+
+After sign-in the app imports, read-only, at most 100 messages from the last 14 days of that mailbox. If you would rather not connect your own mailbox, ask us for the approved test account, which holds only synthetic practice emails. Known issue: the deployment also answers on plain HTTP (test T34); use the `https://` address.
+
+### Option 2: run it locally with synthetic data
+
+No Google, Canvas or OpenAI credentials are needed. Gmail, Calendar, Canvas and the model are replaced by local synthetic providers, so this shows the full workflow but is not real-provider evidence. You need Node.js 22.12+, npm 11+ and Docker.
+
+```bash
+git clone https://github.com/kim-913/action-inbox-mscs2101.git
+cd action-inbox-mscs2101
+npm ci
+docker run --name action-inbox-contributor-db \
+  -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=local-only \
+  -e POSTGRES_DB=action_inbox_smoke \
+  -p 127.0.0.1:55433:5432 -d postgres:16
+```
+
+When `docker exec action-inbox-contributor-db pg_isready -U postgres -d action_inbox_smoke` reports `accepting connections`, start two terminals:
+
+```bash
+# Terminal 1: API with synthetic providers (SMOKE_EXTRACTION=synthetic shows AI suggestions)
+SMOKE_EXTRACTION=synthetic \
+TEST_DATABASE_URL=postgresql://postgres:local-only@127.0.0.1:55433/action_inbox_smoke \
+  npm run smoke:local-providers
+
+# Terminal 2: web app
+VITE_API_URL=http://127.0.0.1:3002 \
+  npm run dev --workspace @action-inbox/web -- --host 127.0.0.1 --port 5174 --strictPort
+```
+
+Open **http://127.0.0.1:3002/__smoke/start** in a private or separate browser window. It signs in a synthetic user and imports six synthetic emails. Ports 55433, 3002 and 5174 must be free. Full details, Canvas fixtures and reset steps are in [CONTRIBUTING.md, Mode A](CONTRIBUTING.md#mode-a--authenticated-synthetic-workspace-recommended).
+
 ## Structure
 
 - `apps/web` — React and Vite browser client
